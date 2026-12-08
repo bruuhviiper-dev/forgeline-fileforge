@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart' show Share, XFile;
+import '../../../core/billing/purchase_service.dart';
 import '../../../data/models/file_item.dart';
 import '../file_browser_state.dart';
+import '../../tools/extract_screen.dart';
 
 Future<void> showFileActionSheet({
   required BuildContext context,
@@ -85,6 +88,30 @@ class _FileActionSheet extends StatelessWidget {
                 Share.shareXFiles([XFile(item.path)]);
               },
             ),
+          if (!item.isDirectory && item.extension == 'zip') ...[
+            Builder(builder: (ctx) {
+              final isPro = ctx.read<PurchaseService>().isPro;
+              return _ActionTile(
+                icon: LucideIcons.packageOpen,
+                label: isPro ? 'Extract ZIP' : 'Extract ZIP (Pro)',
+                onTap: () {
+                  Navigator.pop(context);
+                  if (isPro) {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => ExtractScreen(zipPath: item.path),
+                      ),
+                    );
+                  } else {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Upgrade to Pro to extract ZIP files')),
+                    );
+                  }
+                },
+              );
+            }),
+          ],
           _ActionTile(
             icon: LucideIcons.penLine,
             label: 'Rename',

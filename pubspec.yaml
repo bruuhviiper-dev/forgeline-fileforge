@@ -42,6 +42,10 @@ dependencies:
   # Notifications
   flutter_local_notifications: ^18.0.0
 
+  # ZIP / archive (Pro Tools)
+  archive: ^3.6.0
+  crypto: ^3.0.3
+
   # Utils
   uuid: ^4.5.1
   intl: ^0.19.0

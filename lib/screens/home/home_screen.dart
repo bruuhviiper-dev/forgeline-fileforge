@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
+import '../../core/billing/purchase_service.dart';
 import '../../data/services/storage_service.dart';
+import '../tools/compress_screen.dart';
+import '../tools/bulk_rename_screen.dart';
 import 'file_browser_state.dart';
 import 'widgets/breadcrumb_bar.dart';
 import 'widgets/file_action_sheet.dart';
@@ -60,6 +63,26 @@ class _HomeScreenState extends State<HomeScreen> {
           style: GoogleFonts.inter(fontWeight: FontWeight.w600),
         ),
         actions: [
+          if (context.read<PurchaseService>().isPro) ...[
+            IconButton(
+              icon: const Icon(LucideIcons.archiveRestore),
+              tooltip: 'Compress to ZIP',
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (_) => const CompressScreen()),
+              ),
+            ),
+            IconButton(
+              icon: const Icon(LucideIcons.penLine),
+              tooltip: 'Bulk Rename',
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (_) => const BulkRenameScreen()),
+              ),
+            ),
+          ],
           IconButton(
             icon: const Icon(LucideIcons.checkSquare),
             tooltip: 'Select all',
