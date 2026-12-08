@@ -50,6 +50,7 @@ class FileTile extends StatelessWidget {
           ? null
           : IconButton(
               icon: const Icon(LucideIcons.ellipsis, size: 18),
+              tooltip: 'More options',
               onPressed: onMenuTap,
               color: colorScheme.onSurfaceVariant,
             ),
@@ -88,18 +89,24 @@ class _LeadingIcon extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     if (isSelecting) {
-      return AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          color: selected ? colorScheme.primary : colorScheme.surfaceContainerHighest,
-          shape: BoxShape.circle,
-        ),
-        child: Icon(
-          selected ? LucideIcons.check : LucideIcons.circle,
-          size: 20,
-          color: selected ? colorScheme.onPrimary : colorScheme.onSurfaceVariant,
+      return Semantics(
+        checked: selected,
+        label: selected ? 'Selected' : 'Not selected',
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: selected
+                ? colorScheme.primary
+                : colorScheme.surfaceContainerHighest,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            selected ? LucideIcons.check : LucideIcons.circle,
+            size: 20,
+            color: selected ? colorScheme.onPrimary : colorScheme.onSurfaceVariant,
+          ),
         ),
       );
     }

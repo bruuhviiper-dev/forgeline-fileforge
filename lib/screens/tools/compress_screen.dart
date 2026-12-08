@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
+import '../../core/billing/purchase_service.dart';
 import '../../data/services/pro_tools_service.dart';
 import '../../data/services/storage_service.dart';
 import '../../screens/home/file_browser_state.dart';
+import '../paywall/pro_gate_scaffold.dart';
 
 class CompressScreen extends StatefulWidget {
   /// Paths to compress. If null, uses FileBrowserState selected items.
@@ -75,6 +77,9 @@ class _CompressScreenState extends State<CompressScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!context.watch<PurchaseService>().isPro) {
+      return const ProGateScaffold(toolName: 'Compress to ZIP');
+    }
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(title: const Text('Compress to ZIP')),

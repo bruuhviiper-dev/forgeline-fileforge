@@ -20,7 +20,7 @@ class BreadcrumbBar extends StatelessWidget {
     if (segments.isEmpty) return const SizedBox.shrink();
 
     return Container(
-      height: 40,
+      height: 48,
       color: colorScheme.surface,
       child: Row(
         children: [
@@ -40,24 +40,30 @@ class BreadcrumbBar extends StatelessWidget {
                           color: colorScheme.onSurfaceVariant,
                         ),
                       ),
-                    InkWell(
-                      onTap: i < segments.length - 1
-                          ? () => onSegmentTap(i)
-                          : null,
-                      borderRadius: BorderRadius.circular(4),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 4, vertical: 4),
-                        child: Text(
-                          segments[i],
-                          style: GoogleFonts.inter(
-                            fontSize: 12,
-                            fontWeight: i == segments.length - 1
-                                ? FontWeight.w600
-                                : FontWeight.w400,
-                            color: i == segments.length - 1
-                                ? colorScheme.onSurface
-                                : colorScheme.primary,
+                    Semantics(
+                      label: i < segments.length - 1
+                          ? 'Navigate to ${segments[i]}'
+                          : 'Current folder: ${segments[i]}',
+                      button: i < segments.length - 1,
+                      child: InkWell(
+                        onTap: i < segments.length - 1
+                            ? () => onSegmentTap(i)
+                            : null,
+                        borderRadius: BorderRadius.circular(4),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 12),
+                          child: Text(
+                            segments[i],
+                            style: GoogleFonts.inter(
+                              fontSize: 12,
+                              fontWeight: i == segments.length - 1
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                              color: i == segments.length - 1
+                                  ? colorScheme.onSurface
+                                  : colorScheme.primary,
+                            ),
                           ),
                         ),
                       ),

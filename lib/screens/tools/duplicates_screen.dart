@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
+import '../../core/billing/purchase_service.dart';
 import '../../data/models/file_item.dart';
 import '../../data/services/pro_tools_service.dart';
 import '../../data/repositories/file_repository.dart';
 import '../../screens/home/file_browser_state.dart';
+import '../paywall/pro_gate_scaffold.dart';
 
 enum _ScanState { idle, scanning, done, error }
 
@@ -86,6 +88,9 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!context.watch<PurchaseService>().isPro) {
+      return const ProGateScaffold(toolName: 'Find Duplicates');
+    }
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
