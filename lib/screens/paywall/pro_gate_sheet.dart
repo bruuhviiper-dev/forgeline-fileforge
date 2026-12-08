@@ -88,7 +88,7 @@ class _ProGateSheet extends StatelessWidget {
                           shape: BoxShape.circle,
                         ),
                         child: Icon(b.icon,
-                            size: 16, color: theme.colorScheme.primary),
+                            size: 16, color: theme.colorScheme.onPrimaryContainer),
                       ),
                       const SizedBox(width: 10),
                       Text(

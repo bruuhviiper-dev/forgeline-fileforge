@@ -8,10 +8,18 @@
 # In-app purchase / Play Billing
 -keep class com.android.billingclient.** { *; }
 
-# Keep models (used via reflection in sqflite)
+# FileProvider (used by share_plus and open_file_plus for file sharing)
+-keep class androidx.core.content.FileProvider { *; }
+
+# Kotlin coroutines (used internally by several plugins)
+-keepclassmembernames class kotlinx.** { volatile <fields>; }
+-dontwarn kotlinx.coroutines.**
+
+# Keep models and reflection metadata
 -keepattributes *Annotation*
 -keepattributes Signature
 -keepattributes Exceptions
+-keepattributes InnerClasses
 
 # Flutter deferred components — suppress warnings
 -dontwarn com.google.android.play.core.splitcompat.SplitCompatApplication

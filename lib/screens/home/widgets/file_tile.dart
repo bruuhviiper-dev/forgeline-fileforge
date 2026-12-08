@@ -115,7 +115,7 @@ class _LeadingIcon extends StatelessWidget {
         ? colorScheme.primaryContainer
         : colorScheme.surfaceContainerHighest;
     final iconColor = item.isDirectory
-        ? colorScheme.primary
+        ? colorScheme.onPrimaryContainer
         : colorScheme.onSurfaceVariant;
     final icon = item.isDirectory
         ? LucideIcons.folder

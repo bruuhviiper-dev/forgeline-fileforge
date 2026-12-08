@@ -159,7 +159,7 @@ class _ToolTile extends StatelessWidget {
             color: theme.colorScheme.primaryContainer,
             borderRadius: BorderRadius.circular(10),
           ),
-          child: Icon(icon, color: theme.colorScheme.primary, size: 22),
+          child: Icon(icon, color: theme.colorScheme.onPrimaryContainer, size: 22),
         ),
         title: Text(label,
             style: GoogleFonts.inter(fontWeight: FontWeight.w500, fontSize: 14)),

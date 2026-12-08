@@ -131,7 +131,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                                 shape: BoxShape.circle,
                               ),
                               child: Icon(b.icon,
-                                  size: 18, color: theme.colorScheme.primary),
+                                  size: 18, color: theme.colorScheme.onPrimaryContainer),
                             ),
                             const SizedBox(width: 12),
                             Expanded(

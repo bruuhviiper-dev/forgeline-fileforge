@@ -440,7 +440,7 @@ class _RootView extends StatelessWidget {
                     color: colorScheme.primaryContainer,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Icon(loc.icon, color: colorScheme.primary, size: 22),
+                  child: Icon(loc.icon, color: colorScheme.onPrimaryContainer, size: 22),
                 ),
                 title: Text(loc.name,
                     style: GoogleFonts.inter(fontWeight: FontWeight.w500)),
