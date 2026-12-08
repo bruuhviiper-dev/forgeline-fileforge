@@ -20,13 +20,6 @@ class MainShell extends StatelessWidget {
 
     return Scaffold(
       body: child,
-      floatingActionButton: selectedIndex == 0
-          ? FloatingActionButton.extended(
-              onPressed: () => context.push('/new-folder'),
-              icon: const Icon(LucideIcons.folderPlus),
-              label: const Text('New Folder'),
-            )
-          : null,
       bottomNavigationBar: NavigationBar(
         selectedIndex: selectedIndex,
         onDestinationSelected: (i) => context.go(_tabs[i].path),

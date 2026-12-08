@@ -4,7 +4,9 @@ import 'package:provider/provider.dart';
 import 'core/billing/purchase_service.dart';
 import 'core/common/app_state.dart';
 import 'core/theme/app_theme.dart';
+import 'data/repositories/file_repository.dart';
 import 'navigation/app_router.dart';
+import 'screens/home/file_browser_state.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,6 +29,9 @@ class FileForgeApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider.value(value: appState),
         ChangeNotifierProvider.value(value: purchase),
+        ChangeNotifierProvider(
+          create: (_) => FileBrowserState(FileRepository()),
+        ),
       ],
       child: Consumer<AppState>(
         builder: (context, state, child) {
