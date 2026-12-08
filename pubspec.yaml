@@ -1,0 +1,61 @@
+name: fileforge
+description: "FileForge — File Manager & Storage Organizer"
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.12.1
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # UI / Theme
+  google_fonts: ^6.3.0
+  lucide_icons_flutter: ^4.0.3
+  cupertino_icons: ^1.0.8
+
+  # State management
+  provider: ^6.1.2
+
+  # Navigation
+  go_router: ^14.6.3
+
+  # Persistence
+  sqflite: ^2.4.0
+  path_provider: ^2.1.0
+  shared_preferences: ^2.3.2
+  path: ^1.9.0
+
+  # Billing
+  in_app_purchase: ^3.2.0
+
+  # Device / permissions / files
+  permission_handler: ^11.3.1
+  mime: ^2.0.0
+
+  # Sharing / export
+  share_plus: ^10.1.4
+  url_launcher: ^6.3.1
+
+  # Notifications
+  flutter_local_notifications: ^18.0.0
+
+  # Utils
+  uuid: ^4.5.1
+  intl: ^0.19.0
+
+  # Store
+  in_app_review: ^2.0.9
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/images/
