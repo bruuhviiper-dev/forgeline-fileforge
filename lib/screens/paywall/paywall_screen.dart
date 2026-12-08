@@ -24,6 +24,48 @@ class _PaywallScreenState extends State<PaywallScreen> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<PurchaseService>().addListener(_onPurchaseChanged);
+    });
+  }
+
+  @override
+  void dispose() {
+    context.read<PurchaseService>().removeListener(_onPurchaseChanged);
+    super.dispose();
+  }
+
+  void _onPurchaseChanged() {
+    final purchase = context.read<PurchaseService>();
+    if (!mounted) return;
+    final err = purchase.errorMessage;
+    if (err != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(err)));
+      purchase.clearError();
+    }
+    if (purchase.isPro) Navigator.of(context).pop();
+  }
+
+  void _startPurchase(PurchaseService purchase) {
+    final product = _selectedPlan == 2
+        ? purchase.lifetimeProduct
+        : purchase.subscriptionProduct;
+    if (product == null) return;
+    purchase.purchase(product);
+  }
+
+  String _buttonLabel() {
+    switch (_selectedPlan) {
+      case 0: return 'Subscribe Weekly';
+      case 2: return 'Buy Lifetime Access';
+      default: return 'Start 7-Day Free Trial';
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final purchase = context.watch<PurchaseService>();
@@ -114,7 +156,12 @@ class _PaywallScreenState extends State<PaywallScreen> {
                     width: double.infinity,
                     height: 52,
                     child: FilledButton(
-                      onPressed: purchase.isLoading ? null : () {},
+                      onPressed: (purchase.isLoading ||
+                              (_selectedPlan == 2
+                                  ? purchase.lifetimeProduct == null
+                                  : purchase.subscriptionProduct == null))
+                          ? null
+                          : () => _startPurchase(purchase),
                       child: purchase.isLoading
                           ? const SizedBox(
                               width: 24,
@@ -123,7 +170,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                                   strokeWidth: 2, color: Colors.white),
                             )
                           : Text(
-                              'Start 7-Day Free Trial',
+                              _buttonLabel(),
                               style: GoogleFonts.inter(
                                   fontWeight: FontWeight.w600, fontSize: 16),
                             ),
@@ -132,7 +179,9 @@ class _PaywallScreenState extends State<PaywallScreen> {
                   const SizedBox(height: 8),
                   Center(
                     child: Text(
-                      'Cancel anytime in Google Play · No charge during trial',
+                      _selectedPlan == 1
+                          ? 'Cancel anytime in Google Play · No charge during trial'
+                          : 'Cancel anytime in Google Play',
                       textAlign: TextAlign.center,
                       style: GoogleFonts.inter(
                           fontSize: 11,
@@ -179,13 +228,18 @@ class _PlanSelector extends StatelessWidget {
     required this.onSelect,
   });
 
+  String _priceFor(int index) {
+    if (index == 2) return products.where((p) => p.id == PurchaseService.productLifetime).firstOrNull?.price ?? '—';
+    return products.where((p) => p.id == PurchaseService.productPro).firstOrNull?.price ?? '—';
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final plans = [
-      (label: 'Weekly', badge: '', id: PurchaseService.productPro),
-      (label: 'Annual', badge: 'BEST VALUE', id: PurchaseService.productPro),
-      (label: 'Lifetime', badge: 'ONE-TIME', id: PurchaseService.productLifetime),
+      (label: 'Weekly', hint: '/week', badge: ''),
+      (label: 'Annual', hint: '/year · 7-day free trial', badge: 'BEST VALUE'),
+      (label: 'Lifetime', hint: ' one-time', badge: 'ONE-TIME'),
     ];
 
     return Column(
@@ -214,9 +268,7 @@ class _PlanSelector extends StatelessWidget {
             child: Row(
               children: [
                 Icon(
-                  selected
-                      ? LucideIcons.checkCircle
-                      : LucideIcons.circle,
+                  selected ? LucideIcons.checkCircle : LucideIcons.circle,
                   color: selected
                       ? theme.colorScheme.primary
                       : theme.colorScheme.outlineVariant,
@@ -224,9 +276,18 @@ class _PlanSelector extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Text(plan.label,
-                      style: GoogleFonts.inter(
-                          fontWeight: FontWeight.w600, fontSize: 15)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(plan.label,
+                          style: GoogleFonts.inter(
+                              fontWeight: FontWeight.w600, fontSize: 15)),
+                      Text('${_priceFor(i)}${plan.hint}',
+                          style: GoogleFonts.inter(
+                              fontSize: 12,
+                              color: theme.colorScheme.onSurfaceVariant)),
+                    ],
+                  ),
                 ),
                 if (plan.badge.isNotEmpty)
                   Container(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -20,7 +21,7 @@ class SettingsScreen extends StatelessWidget {
       body: ListView(
         children: [
           if (!purchase.isPro) ...[
-            _ProBanner(theme: theme),
+            _ProBanner(theme: theme, onTap: () => context.push('/paywall')),
             const Divider(height: 1),
           ],
           _SectionHeader('Appearance'),
@@ -38,15 +39,25 @@ class SettingsScreen extends StatelessWidget {
               style: GoogleFonts.inter(fontSize: 12),
             ),
             trailing: const Icon(LucideIcons.chevronRight, size: 18),
-            onTap: () {},
+            onTap: purchase.isPro ? null : () => context.push('/paywall'),
           ),
-          if (purchase.isPro)
-            ListTile(
-              leading: const Icon(LucideIcons.refreshCw),
-              title: Text('Restore Purchases',
-                  style: GoogleFonts.inter(fontWeight: FontWeight.w500)),
-              onTap: () => purchase.restorePurchases(),
-            ),
+          ListTile(
+            leading: const Icon(LucideIcons.refreshCw),
+            title: Text('Restore Purchases',
+                style: GoogleFonts.inter(fontWeight: FontWeight.w500)),
+            onTap: () async {
+              await purchase.restorePurchases();
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(purchase.isPro
+                      ? 'Purchases restored!'
+                      : 'No active subscription found'),
+                  duration: const Duration(seconds: 3),
+                ),
+              );
+            },
+          ),
           const Divider(height: 1),
           _SectionHeader('More from Forgeline'),
           _MoreAppsSection(),
@@ -112,12 +123,13 @@ class _SectionHeader extends StatelessWidget {
 
 class _ProBanner extends StatelessWidget {
   final ThemeData theme;
-  const _ProBanner({required this.theme});
+  final VoidCallback onTap;
+  const _ProBanner({required this.theme, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      onTap: () {},
+      onTap: onTap,
       child: Container(
         margin: const EdgeInsets.all(16),
         padding: const EdgeInsets.all(16),

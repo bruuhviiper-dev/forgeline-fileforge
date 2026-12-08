@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart' show Share, XFile;
 import '../../../core/billing/purchase_service.dart';
 import '../../../data/models/file_item.dart';
 import '../file_browser_state.dart';
+import '../../paywall/pro_gate_sheet.dart';
 import '../../tools/extract_screen.dart';
 
 Future<void> showFileActionSheet({
@@ -143,9 +144,7 @@ class _FileActionSheet extends StatelessWidget {
                       ),
                     );
                   } else {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Upgrade to Pro to extract ZIP files')),
-                    );
+                    showProGateSheet(context);
                   }
                 },
               );

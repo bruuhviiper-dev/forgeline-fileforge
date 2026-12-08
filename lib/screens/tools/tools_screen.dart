@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import '../../core/billing/purchase_service.dart';
+import '../paywall/pro_gate_sheet.dart';
 import 'compress_screen.dart';
 import 'duplicates_screen.dart';
 import 'bulk_rename_screen.dart';
@@ -29,45 +31,45 @@ class ToolsScreen extends StatelessWidget {
             label: 'Compress to ZIP',
             subtitle: 'Zip files and folders',
             locked: !isPro,
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const CompressScreen()),
-            ),
+            onTap: () => isPro
+                ? Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => const CompressScreen()))
+                : showProGateSheet(context),
           ),
           _ToolTile(
             icon: LucideIcons.packageOpen,
             label: 'Extract ZIP',
-            subtitle: 'Pick a .zip from the Files tab',
+            subtitle: 'Long-press a .zip in the Files tab',
             locked: !isPro,
-            onTap: !isPro
-                ? null
-                : () => ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                            'Long-press a .zip file in the Files tab and choose Extract'),
-                        duration: Duration(seconds: 3),
-                      ),
+            onTap: () => isPro
+                ? ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                          'Long-press a .zip file in the Files tab and choose Extract'),
+                      duration: Duration(seconds: 3),
                     ),
+                  )
+                : showProGateSheet(context),
           ),
           _ToolTile(
             icon: LucideIcons.copyMinus,
             label: 'Find Duplicates',
             subtitle: 'Free up storage space',
             locked: !isPro,
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const DuplicatesScreen()),
-            ),
+            onTap: () => isPro
+                ? Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => const DuplicatesScreen()))
+                : showProGateSheet(context),
           ),
           _ToolTile(
             icon: LucideIcons.penLine,
             label: 'Bulk Rename',
             subtitle: 'Select files in Files tab first',
             locked: !isPro,
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const BulkRenameScreen()),
-            ),
+            onTap: () => isPro
+                ? Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => const BulkRenameScreen()))
+                : showProGateSheet(context),
           ),
         ],
       ),
@@ -120,7 +122,7 @@ class _UpgradeBanner extends StatelessWidget {
               minimumSize: const Size(80, 36),
               textStyle: GoogleFonts.inter(fontWeight: FontWeight.w600),
             ),
-            onPressed: () {},
+            onPressed: () => context.push('/paywall'),
             child: const Text('Upgrade'),
           ),
         ],
@@ -179,7 +181,7 @@ class _ToolTile extends StatelessWidget {
                         color: theme.colorScheme.primary)),
               )
             : const Icon(LucideIcons.chevronRight, size: 18),
-        onTap: locked ? () {} : onTap,
+        onTap: onTap,
       ),
     );
   }
