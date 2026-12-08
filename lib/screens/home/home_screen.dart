@@ -63,14 +63,34 @@ class _HomeScreenState extends State<HomeScreen> {
           style: GoogleFonts.inter(fontWeight: FontWeight.w600),
         ),
         actions: [
+          IconButton(
+            icon: const Icon(LucideIcons.share2),
+            tooltip: 'Share selected',
+            onPressed: () async {
+              final err = await browser.shareSelected();
+              if (err != null && context.mounted) {
+                ScaffoldMessenger.of(context)
+                    .showSnackBar(SnackBar(content: Text(err)));
+              }
+            },
+          ),
+          IconButton(
+            icon: const Icon(LucideIcons.copy),
+            tooltip: 'Copy',
+            onPressed: () => browser.copyToClipboard(browser.selected.toList()),
+          ),
+          IconButton(
+            icon: const Icon(LucideIcons.scissors),
+            tooltip: 'Cut',
+            onPressed: () => browser.cutToClipboard(browser.selected.toList()),
+          ),
           if (context.read<PurchaseService>().isPro) ...[
             IconButton(
               icon: const Icon(LucideIcons.archiveRestore),
               tooltip: 'Compress to ZIP',
               onPressed: () => Navigator.push(
                 context,
-                MaterialPageRoute(
-                    builder: (_) => const CompressScreen()),
+                MaterialPageRoute(builder: (_) => const CompressScreen()),
               ),
             ),
             IconButton(
@@ -78,8 +98,7 @@ class _HomeScreenState extends State<HomeScreen> {
               tooltip: 'Bulk Rename',
               onPressed: () => Navigator.push(
                 context,
-                MaterialPageRoute(
-                    builder: (_) => const BulkRenameScreen()),
+                MaterialPageRoute(builder: (_) => const BulkRenameScreen()),
               ),
             ),
           ],
@@ -162,46 +181,102 @@ class _HomeScreenState extends State<HomeScreen> {
     if (browser.error != null) {
       return _ErrorView(message: browser.error!, onRetry: browser.refresh);
     }
-    if (browser.items.isEmpty) {
-      return _EmptyFolderView();
+
+    return Column(
+      children: [
+        if (browser.hasClipboard)
+          _ClipboardBar(browser: browser, onPaste: () => _doPaste(context, browser)),
+        Expanded(
+          child: browser.items.isEmpty
+              ? _EmptyFolderView()
+              : RefreshIndicator(
+                  onRefresh: browser.refresh,
+                  child: ListView.separated(
+                    itemCount: browser.items.length,
+                    separatorBuilder: (ctx, i) =>
+                        const Divider(height: 1, indent: 72),
+                    itemBuilder: (ctx, i) {
+                      final item = browser.items[i];
+                      final isCut = browser.clipboard?.isCut == true &&
+                          browser.clipboard!.paths.contains(item.path);
+                      final selected = browser.selected.contains(item.path);
+                      return FileTile(
+                        key: ValueKey(item.path),
+                        item: item,
+                        selected: selected,
+                        isSelecting: browser.isSelecting,
+                        isCut: isCut,
+                        onTap: () {
+                          if (browser.isSelecting) {
+                            browser.toggleSelect(item.path);
+                          } else if (item.isDirectory) {
+                            browser.navigateTo(item.path);
+                          } else {
+                            _openFile(context, browser, item.path);
+                          }
+                        },
+                        onLongPress: () => browser.toggleSelect(item.path),
+                        onMenuTap: () => showFileActionSheet(
+                          context: context,
+                          item: item,
+                          state: browser,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _openFile(
+      BuildContext context, FileBrowserState browser, String path) async {
+    final err = await browser.openFile(path);
+    if (err != null && context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(err)));
     }
-    return RefreshIndicator(
-      onRefresh: browser.refresh,
-      child: ListView.separated(
-        itemCount: browser.items.length,
-        separatorBuilder: (ctx, i) => const Divider(height: 1, indent: 72),
-        itemBuilder: (ctx, i) {
-          final item = browser.items[i];
-          final selected = browser.selected.contains(item.path);
-          return FileTile(
-            key: ValueKey(item.path),
-            item: item,
-            selected: selected,
-            isSelecting: browser.isSelecting,
-            onTap: () {
-              if (browser.isSelecting) {
-                browser.toggleSelect(item.path);
-              } else if (item.isDirectory) {
-                browser.navigateTo(item.path);
-              } else {
-                // Phase 3: open file
-              }
-            },
-            onLongPress: () => browser.toggleSelect(item.path),
-            onMenuTap: () => showFileActionSheet(
-              context: context,
-              item: item,
-              state: browser,
-            ),
-          );
-        },
+  }
+
+  Future<void> _doPaste(BuildContext context, FileBrowserState browser) async {
+    final entry = browser.clipboard!;
+    final count = entry.count;
+    final verb = entry.isCut ? 'Move' : 'Copy';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('$verb here'),
+        content: Text(
+            '$verb $count item${count > 1 ? 's' : ''} to "${browser.currentPath!.split('/').last}"?'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(verb)),
+        ],
       ),
     );
+    if (confirmed != true || !context.mounted) return;
+    final err = await browser.paste();
+    if (err != null && context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(err)));
+    }
   }
 
   Widget? _buildFab(BuildContext context, FileBrowserState browser) {
     if (!browser.hasPermission || browser.currentPath == null || browser.isSelecting) {
       return null;
+    }
+    if (browser.hasClipboard) {
+      return FloatingActionButton.extended(
+        onPressed: () => _doPaste(context, browser),
+        icon: const Icon(LucideIcons.clipboard),
+        label: Text('Paste ${browser.clipboard!.count} item${browser.clipboard!.count > 1 ? 's' : ''}'),
+      );
     }
     return FloatingActionButton.extended(
       onPressed: () => _showNewFolderDialog(context, browser),
@@ -285,6 +360,47 @@ class _HomeScreenState extends State<HomeScreen> {
               await browser.deleteSelected();
             },
             child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Clipboard bar ─────────────────────────────────────────────────────────────
+
+class _ClipboardBar extends StatelessWidget {
+  final FileBrowserState browser;
+  final VoidCallback onPaste;
+  const _ClipboardBar({required this.browser, required this.onPaste});
+
+  @override
+  Widget build(BuildContext context) {
+    final entry = browser.clipboard!;
+    final colorScheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      color: colorScheme.primaryContainer,
+      child: Row(
+        children: [
+          Icon(
+            entry.isCut ? LucideIcons.scissors : LucideIcons.copy,
+            size: 16,
+            color: colorScheme.onPrimaryContainer,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              '${entry.count} item${entry.count > 1 ? 's' : ''} ready to ${entry.isCut ? 'move' : 'copy'}',
+              style: GoogleFonts.inter(
+                  fontSize: 13, color: colorScheme.onPrimaryContainer),
+            ),
+          ),
+          TextButton(
+            onPressed: browser.clearClipboard,
+            style: TextButton.styleFrom(
+                foregroundColor: colorScheme.onPrimaryContainer),
+            child: const Text('Cancel'),
           ),
         ],
       ),

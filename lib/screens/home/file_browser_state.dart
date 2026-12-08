@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
+import '../../data/models/clipboard_entry.dart';
 import '../../data/models/file_item.dart';
 import '../../data/repositories/file_repository.dart';
+import '../../data/services/file_ops_service.dart';
 import '../../data/services/storage_service.dart';
 
 enum SortMode { name, size, date }
@@ -18,6 +20,8 @@ class FileBrowserState extends ChangeNotifier {
   bool _permissionChecked = false;
 
   final Set<String> _selected = {};
+  ClipboardEntry? _clipboard;
+  final _ops = FileOpsService();
 
   FileBrowserState(this._repo);
 
@@ -33,6 +37,8 @@ class FileBrowserState extends ChangeNotifier {
   List<String> get pathStack => List.unmodifiable(_pathStack);
   Set<String> get selected => Set.unmodifiable(_selected);
   bool get isSelecting => _selected.isNotEmpty;
+  ClipboardEntry? get clipboard => _clipboard;
+  bool get hasClipboard => _clipboard != null;
 
   Future<void> init() async {
     _hasPermission = await StorageService.hasPermission();
@@ -188,4 +194,58 @@ class FileBrowserState extends ChangeNotifier {
     await _load();
     return null;
   }
+
+  // ── Clipboard ─────────────────────────────────────────────────────────────
+
+  void copyToClipboard(List<String> paths) {
+    _clipboard = ClipboardEntry(paths: paths, isCut: false);
+    clearSelection();
+  }
+
+  void cutToClipboard(List<String> paths) {
+    _clipboard = ClipboardEntry(paths: paths, isCut: true);
+    clearSelection();
+  }
+
+  void clearClipboard() {
+    _clipboard = null;
+    notifyListeners();
+  }
+
+  Future<String?> paste() async {
+    if (_clipboard == null || currentPath == null) return 'Nothing to paste';
+    final entry = _clipboard!;
+    for (final src in entry.paths) {
+      final name = src.split('/').last;
+      final dest = await _ops.uniqueDestPath(currentPath!, name);
+      String? err;
+      if (entry.isCut) {
+        err = await _ops.move(src, dest);
+      } else {
+        err = await _ops.copy(src, dest);
+      }
+      if (err != null) return err;
+    }
+    if (entry.isCut) _clipboard = null;
+    await _load();
+    notifyListeners();
+    return null;
+  }
+
+  // ── Share ─────────────────────────────────────────────────────────────────
+
+  Future<String?> shareItem(String path) async {
+    await _ops.shareFiles([path]);
+    return null;
+  }
+
+  Future<String?> shareSelected() async {
+    if (_selected.isEmpty) return null;
+    await _ops.shareFiles(_selected.toList());
+    return null;
+  }
+
+  // ── Open file ─────────────────────────────────────────────────────────────
+
+  Future<String?> openFile(String path) => _ops.openFile(path);
 }

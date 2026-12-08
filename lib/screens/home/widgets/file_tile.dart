@@ -8,6 +8,7 @@ class FileTile extends StatelessWidget {
   final FileItem item;
   final bool selected;
   final bool isSelecting;
+  final bool isCut;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
   final VoidCallback onMenuTap;
@@ -17,6 +18,7 @@ class FileTile extends StatelessWidget {
     required this.item,
     required this.selected,
     required this.isSelecting,
+    this.isCut = false,
     required this.onTap,
     required this.onLongPress,
     required this.onMenuTap,
@@ -27,7 +29,9 @@ class FileTile extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    return ListTile(
+    return Opacity(
+      opacity: isCut ? 0.4 : 1.0,
+      child: ListTile(
       selected: selected,
       selectedTileColor: colorScheme.primaryContainer.withValues(alpha: 0.3),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
@@ -51,6 +55,7 @@ class FileTile extends StatelessWidget {
             ),
       onTap: onTap,
       onLongPress: onLongPress,
+      ),
     );
   }
 

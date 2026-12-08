@@ -81,6 +81,19 @@ class _FileActionSheet extends StatelessWidget {
           const Divider(height: 20),
           if (!item.isDirectory)
             _ActionTile(
+              icon: LucideIcons.externalLink,
+              label: 'Open with…',
+              onTap: () async {
+                Navigator.pop(context);
+                final err = await state.openFile(item.path);
+                if (err != null && context.mounted) {
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(SnackBar(content: Text(err)));
+                }
+              },
+            ),
+          if (!item.isDirectory)
+            _ActionTile(
               icon: LucideIcons.share2,
               label: 'Share',
               onTap: () {
@@ -88,6 +101,32 @@ class _FileActionSheet extends StatelessWidget {
                 Share.shareXFiles([XFile(item.path)]);
               },
             ),
+          _ActionTile(
+            icon: LucideIcons.copy,
+            label: 'Copy',
+            onTap: () {
+              Navigator.pop(context);
+              state.copyToClipboard([item.path]);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                    content: Text('Copied — navigate to destination and tap Paste'),
+                    duration: Duration(seconds: 2)),
+              );
+            },
+          ),
+          _ActionTile(
+            icon: LucideIcons.scissors,
+            label: 'Cut',
+            onTap: () {
+              Navigator.pop(context);
+              state.cutToClipboard([item.path]);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                    content: Text('Cut — navigate to destination and tap Paste'),
+                    duration: Duration(seconds: 2)),
+              );
+            },
+          ),
           if (!item.isDirectory && item.extension == 'zip') ...[
             Builder(builder: (ctx) {
               final isPro = ctx.read<PurchaseService>().isPro;

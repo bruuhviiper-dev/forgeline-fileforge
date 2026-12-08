@@ -34,6 +34,7 @@ dependencies:
   # Device / permissions / files
   permission_handler: ^11.3.1
   mime: ^2.0.0
+  open_file_plus: ^3.4.1
 
   # Sharing / export
   share_plus: ^10.1.4
