@@ -223,6 +223,12 @@ class _MoreAppsSection extends StatelessWidget {
       icon: LucideIcons.qrCode,
       pkg: 'com.forgelinelabs.qrforge',
     ),
+    (
+      name: 'SignForge',
+      sub: 'Document Signing & PDF Signer',
+      icon: LucideIcons.penLine,
+      pkg: 'com.forgelinelabs.signforge',
+    ),
   ];
 
   const _MoreAppsSection();
