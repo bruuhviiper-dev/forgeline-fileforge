@@ -46,7 +46,7 @@ class SettingsScreen extends StatelessWidget {
             title: Text('Restore Purchases',
                 style: GoogleFonts.inter(fontWeight: FontWeight.w500)),
             onTap: () async {
-              await purchase.restorePurchases();
+              await purchase.restore();
               if (!context.mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(

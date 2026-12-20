@@ -5,309 +5,415 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import '../../core/billing/purchase_service.dart';
 
+enum PaywallTrigger { onboarding, featureTapped, limitReached, settings }
+
 class PaywallScreen extends StatefulWidget {
-  const PaywallScreen({super.key});
+  final PaywallTrigger trigger;
+  const PaywallScreen({super.key, this.trigger = PaywallTrigger.featureTapped});
+
+  static Future<void> show(BuildContext context,
+      {PaywallTrigger trigger = PaywallTrigger.featureTapped}) {
+    return showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      isDismissible: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => PaywallScreen(trigger: trigger),
+    );
+  }
 
   @override
   State<PaywallScreen> createState() => _PaywallScreenState();
 }
 
 class _PaywallScreenState extends State<PaywallScreen> {
-  int _selectedPlan = 1; // 0=weekly, 1=annual, 2=lifetime
+  ProductDetails? _selected;
+  bool _purchasing = false;
+  bool _restoring = false;
 
   static const _benefits = [
-    (icon: LucideIcons.archiveRestore, text: 'Compress & extract ZIP files'),
-    (icon: LucideIcons.copyMinus,      text: 'Find and remove duplicates'),
-    (icon: LucideIcons.penLine,        text: 'Bulk rename files at once'),
-    (icon: LucideIcons.shield,         text: 'No ads, ever'),
-    (icon: LucideIcons.infinity,       text: 'All future Pro tools'),
+    (LucideIcons.archiveRestore, 'Compress & extract ZIP files'),
+    (LucideIcons.copyMinus,      'Find and remove duplicates'),
+    (LucideIcons.penLine,        'Bulk rename files at once'),
+    (LucideIcons.shield,         'No ads, ever'),
+    (LucideIcons.infinity,       'All future Pro tools'),
   ];
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<PurchaseService>().addListener(_onPurchaseChanged);
-    });
+  Widget build(BuildContext context) {
+    final service = context.watch<PurchaseService>();
+    final products = service.products;
+    final theme = Theme.of(context);
+    if (_selected == null && products.isNotEmpty) {
+      _selected = _pickDefault(products);
+    }
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.92,
+      maxChildSize: 0.95,
+      minChildSize: 0.5,
+      builder: (_, controller) => _buildSheet(context, controller, theme, service, products),
+    );
   }
 
-  @override
-  void dispose() {
-    context.read<PurchaseService>().removeListener(_onPurchaseChanged);
-    super.dispose();
+  ProductDetails _pickDefault(List<ProductDetails> products) {
+    return products.firstWhere(
+      (p) => p.id.contains('annual') || p.id.contains('yearly'),
+      orElse: () => products.first,
+    );
   }
 
-  void _onPurchaseChanged() {
-    final purchase = context.read<PurchaseService>();
+  Widget _buildSheet(BuildContext context, ScrollController controller,
+      ThemeData theme, PurchaseService service, List<ProductDetails> products) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 4, 0),
+          child: Row(
+            children: [
+              Container(
+                width: 36, height: 4,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.outlineVariant,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const Spacer(),
+              IconButton(
+                icon: const Icon(LucideIcons.x),
+                onPressed: () => Navigator.pop(context),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            controller: controller,
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildHero(theme),
+                const SizedBox(height: 24),
+                ...(_benefits.map((b) => _Benefit(icon: b.$1, label: b.$2, theme: theme))),
+                const SizedBox(height: 28),
+                if (products.isEmpty)
+                  _OfflineBanner(theme: theme)
+                else ...[
+                  ...products.map((p) => _ProductCard(
+                    product: p,
+                    selected: _selected?.id == p.id,
+                    onSelect: () => setState(() => _selected = p),
+                    theme: theme,
+                  )),
+                  const SizedBox(height: 20),
+                  _buildCtaButton(context, service),
+                  const SizedBox(height: 12),
+                  _buildDisclosure(theme),
+                ],
+                const SizedBox(height: 16),
+                _buildRestoreLink(context, service),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildHero(ThemeData theme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.primaryContainer,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(LucideIcons.crown, color: theme.colorScheme.primary, size: 28),
+        ),
+        const SizedBox(height: 16),
+        Text('FileForge Pro',
+            style: GoogleFonts.inter(fontSize: 26, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 6),
+        Text(
+          _heroSubtitle,
+          style: GoogleFonts.inter(fontSize: 15, color: theme.colorScheme.onSurfaceVariant),
+        ),
+      ],
+    );
+  }
+
+  String get _heroSubtitle => switch (widget.trigger) {
+    PaywallTrigger.limitReached => "You've reached the free limit. Upgrade to continue.",
+    PaywallTrigger.onboarding => 'Start your 7-day free trial. Cancel anytime.',
+    _ => 'Supercharge your file manager — no limits, no ads.',
+  };
+
+  Widget _buildCtaButton(BuildContext context, PurchaseService service) {
+    final product = _selected;
+    final isTrial = product?.id.contains('annual') ?? false;
+    final label = _purchasing
+        ? 'Processing...'
+        : isTrial
+            ? 'Start 7-Day Free Trial'
+            : 'Subscribe — ${product?.price ?? ''}';
+    return SizedBox(
+      width: double.infinity,
+      height: 56,
+      child: FilledButton(
+        onPressed: product == null || _purchasing ? null : () => _purchase(service, product),
+        child: _purchasing
+            ? const SizedBox(
+                width: 20, height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+            : Text(label,
+                style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16)),
+      ),
+    );
+  }
+
+  Widget _buildDisclosure(ThemeData theme) {
+    final product = _selected;
+    if (product == null) return const SizedBox.shrink();
+    final isTrial = product.id.contains('annual');
+    return Text(
+      isTrial
+          ? '7-day free trial, then ${product.price}/year. Cancel anytime in Google Play.'
+          : '${product.price}. Cancel anytime in Google Play.',
+      style: GoogleFonts.inter(fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
+      textAlign: TextAlign.center,
+    );
+  }
+
+  Widget _buildRestoreLink(BuildContext context, PurchaseService service) {
+    return Center(
+      child: TextButton(
+        onPressed: _restoring ? null : () => _restore(context, service),
+        child: _restoring
+            ? const SizedBox(
+                width: 16, height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2))
+            : const Text('Restore purchases'),
+      ),
+    );
+  }
+
+  Future<void> _purchase(PurchaseService service, ProductDetails product) async {
+    setState(() => _purchasing = true);
+    try {
+      await service.purchase(product);
+      if (mounted && service.isPro) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Purchase failed: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _purchasing = false);
+    }
+  }
+
+  Future<void> _restore(BuildContext context, PurchaseService service) async {
+    setState(() => _restoring = true);
+    await service.restore();
     if (!mounted) return;
-    final err = purchase.errorMessage;
-    if (err != null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(err)));
-      purchase.clearError();
-    }
-    if (purchase.isPro) Navigator.of(context).pop();
-  }
-
-  void _startPurchase(PurchaseService purchase) {
-    final product = _selectedPlan == 2
-        ? purchase.lifetimeProduct
-        : purchase.subscriptionProduct;
-    if (product == null) return;
-    purchase.purchase(product);
-  }
-
-  String _buttonLabel() {
-    switch (_selectedPlan) {
-      case 0: return 'Subscribe Weekly';
-      case 2: return 'Buy Lifetime Access';
-      default: return 'Start 7-Day Free Trial';
+    setState(() => _restoring = false);
+    if (service.isPro) {
+      if (mounted) Navigator.pop(context);
+    } else {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No active subscription found.')),
+        );
+      }
     }
   }
+}
+
+class _Benefit extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final ThemeData theme;
+  const _Benefit({required this.icon, required this.label, required this.theme});
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final purchase = context.watch<PurchaseService>();
-
-    return Scaffold(
-      body: CustomScrollView(
-        slivers: [
-          SliverAppBar(
-            pinned: true,
-            expandedHeight: 200,
-            leading: IconButton(
-              icon: const Icon(LucideIcons.x),
-              onPressed: () => Navigator.of(context).pop(),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Container(
+            width: 32, height: 32,
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primaryContainer,
+              borderRadius: BorderRadius.circular(8),
             ),
-            flexibleSpace: FlexibleSpaceBar(
-              background: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      theme.colorScheme.primary,
-                      theme.colorScheme.primary.withValues(alpha: 0.7),
-                    ],
-                  ),
-                ),
-                child: SafeArea(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(LucideIcons.crown, color: Colors.white, size: 48),
-                      const SizedBox(height: 8),
-                      Text('FileForge Pro',
-                          style: GoogleFonts.inter(
-                              color: Colors.white,
-                              fontSize: 24,
-                              fontWeight: FontWeight.w700)),
-                      Text('Supercharge your file manager',
-                          style: GoogleFonts.inter(
-                              color: Colors.white.withValues(alpha: 0.85),
-                              fontSize: 14)),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+            child: Icon(icon, size: 16, color: theme.colorScheme.primary),
           ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ..._benefits.map((b) => Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.primaryContainer,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(b.icon,
-                                  size: 18, color: theme.colorScheme.onPrimaryContainer),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(b.text,
-                                  style: GoogleFonts.inter(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w500)),
-                            ),
-                            const Icon(LucideIcons.check,
-                                size: 18, color: Colors.green),
-                          ],
-                        ),
-                      )),
-                  const SizedBox(height: 20),
-                  _PlanSelector(
-                    selectedIndex: _selectedPlan,
-                    products: purchase.products,
-                    onSelect: (i) => setState(() => _selectedPlan = i),
-                  ),
-                  const SizedBox(height: 20),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: FilledButton(
-                      onPressed: (purchase.isLoading ||
-                              (_selectedPlan == 2
-                                  ? purchase.lifetimeProduct == null
-                                  : purchase.subscriptionProduct == null))
-                          ? null
-                          : () => _startPurchase(purchase),
-                      child: purchase.isLoading
-                          ? const SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: CircularProgressIndicator(
-                                  strokeWidth: 2, color: Colors.white),
-                            )
-                          : Text(
-                              _buttonLabel(),
-                              style: GoogleFonts.inter(
-                                  fontWeight: FontWeight.w600, fontSize: 16),
-                            ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Center(
-                    child: Text(
-                      _selectedPlan == 1
-                          ? 'Cancel anytime in Google Play · No charge during trial'
-                          : 'Cancel anytime in Google Play',
-                      textAlign: TextAlign.center,
-                      style: GoogleFonts.inter(
-                          fontSize: 11,
-                          color: theme.colorScheme.onSurfaceVariant),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Center(
-                    child: TextButton(
-                      onPressed: () => purchase.restorePurchases(),
-                      child: Text('Restore Purchases',
-                          style: GoogleFonts.inter(fontSize: 13)),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  if (purchase.products.isEmpty)
-                    Center(
-                      child: Text(
-                        'Connect to internet to start trial\nAll free features work offline',
-                        textAlign: TextAlign.center,
-                        style: GoogleFonts.inter(
-                            fontSize: 12,
-                            color: theme.colorScheme.onSurfaceVariant),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
+          const SizedBox(width: 12),
+          Text(label,
+              style: GoogleFonts.inter(fontWeight: FontWeight.w500, fontSize: 14)),
         ],
       ),
     );
   }
 }
 
-class _PlanSelector extends StatelessWidget {
-  final int selectedIndex;
-  final List<ProductDetails> products;
-  final ValueChanged<int> onSelect;
+class _ProductCard extends StatelessWidget {
+  final ProductDetails product;
+  final bool selected;
+  final VoidCallback onSelect;
+  final ThemeData theme;
 
-  const _PlanSelector({
-    required this.selectedIndex,
-    required this.products,
+  const _ProductCard({
+    required this.product,
+    required this.selected,
     required this.onSelect,
+    required this.theme,
   });
 
-  String _priceFor(int index) {
-    if (index == 2) return products.where((p) => p.id == PurchaseService.productLifetime).firstOrNull?.price ?? '—';
-    return products.where((p) => p.id == PurchaseService.productPro).firstOrNull?.price ?? '—';
+  bool get _isAnnual => product.id.contains('annual') || product.id.contains('yearly');
+  bool get _isLifetime => product.id.contains('lifetime');
+
+  String get _planLabel {
+    if (_isLifetime) return 'Lifetime';
+    if (_isAnnual) return 'Annual';
+    if (product.id.contains('monthly')) return 'Monthly';
+    if (product.id.contains('weekly')) return 'Weekly';
+    return product.title;
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final plans = [
-      (label: 'Weekly', hint: '/week', badge: ''),
-      (label: 'Annual', hint: '/year · 7-day free trial', badge: 'BEST VALUE'),
-      (label: 'Lifetime', hint: ' one-time', badge: 'ONE-TIME'),
-    ];
-
-    return Column(
-      children: plans.asMap().entries.map((e) {
-        final i = e.key;
-        final plan = e.value;
-        final selected = i == selectedIndex;
-        return GestureDetector(
-          onTap: () => onSelect(i),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            decoration: BoxDecoration(
-              border: Border.all(
-                color: selected
-                    ? theme.colorScheme.primary
-                    : theme.colorScheme.outlineVariant,
-                width: selected ? 2 : 1,
-              ),
-              borderRadius: BorderRadius.circular(12),
-              color: selected
-                  ? theme.colorScheme.primaryContainer.withValues(alpha: 0.3)
-                  : null,
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  selected ? LucideIcons.checkCircle : LucideIcons.circle,
+    return GestureDetector(
+      onTap: onSelect,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: selected ? theme.colorScheme.primary : theme.colorScheme.outlineVariant,
+            width: selected ? 2 : 1,
+          ),
+          color: selected
+              ? theme.colorScheme.primaryContainer.withValues(alpha: 0.3)
+              : theme.colorScheme.surface,
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 20, height: 20,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
                   color: selected
                       ? theme.colorScheme.primary
                       : theme.colorScheme.outlineVariant,
-                  size: 22,
+                  width: 2,
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+              ),
+              child: selected
+                  ? Center(
+                      child: Container(
+                        width: 10, height: 10,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                    )
+                  : null,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
                     children: [
-                      Text(plan.label,
+                      Text(_planLabel,
                           style: GoogleFonts.inter(
-                              fontWeight: FontWeight.w600, fontSize: 15)),
-                      Text('${_priceFor(i)}${plan.hint}',
-                          style: GoogleFonts.inter(
-                              fontSize: 12,
-                              color: theme.colorScheme.onSurfaceVariant)),
+                              fontWeight: FontWeight.w700, fontSize: 15)),
+                      if (_isAnnual) ...[
+                        const SizedBox(width: 8),
+                        _Badge(label: 'BEST VALUE', color: theme.colorScheme.primary),
+                      ],
+                      if (_isLifetime) ...[
+                        const SizedBox(width: 8),
+                        _Badge(label: 'ONE TIME', color: const Color(0xFF059669)),
+                      ],
                     ],
                   ),
-                ),
-                if (plan.badge.isNotEmpty)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primary,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(plan.badge,
+                  if (_isAnnual)
+                    Text('7-day free trial included',
                         style: GoogleFonts.inter(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700)),
-                  ),
-              ],
+                            fontSize: 12,
+                            color: theme.colorScheme.primary,
+                            fontWeight: FontWeight.w500)),
+                ],
+              ),
+            ),
+            Text(product.price,
+                style: GoogleFonts.inter(
+                    fontWeight: FontWeight.w700, fontSize: 15)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Badge extends StatelessWidget {
+  final String label;
+  final Color color;
+  const _Badge({required this.label, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(4)),
+      child: Text(label,
+          style: GoogleFonts.inter(
+              color: Colors.white,
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.5)),
+    );
+  }
+}
+
+class _OfflineBanner extends StatelessWidget {
+  final ThemeData theme;
+  const _OfflineBanner({required this.theme});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          const Icon(LucideIcons.wifiOff, size: 20),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'Connect to the internet to start your trial — all free features work offline.',
+              style: GoogleFonts.inter(fontSize: 13),
             ),
           ),
-        );
-      }).toList(),
+        ],
+      ),
     );
   }
 }
