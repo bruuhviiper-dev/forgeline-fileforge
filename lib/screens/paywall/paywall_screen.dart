@@ -109,6 +109,10 @@ class _PaywallScreenState extends State<PaywallScreen> {
                     theme: theme,
                   )),
                   const SizedBox(height: 20),
+                  if (_selected != null &&
+                      (_selected!.id.contains('annual') ||
+                          _selected!.id.contains('yearly')))
+                    _buildTrialTermsBox(theme, _selected),
                   _buildCtaButton(context, service),
                   const SizedBox(height: 12),
                   _buildDisclosure(theme),
@@ -152,6 +156,29 @@ class _PaywallScreenState extends State<PaywallScreen> {
     PaywallTrigger.onboarding => 'Start your 7-day free trial. Cancel anytime.',
     _ => 'Supercharge your file manager — no limits, no ads.',
   };
+
+  Widget _buildTrialTermsBox(ThemeData theme, ProductDetails? annualProduct) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.primaryContainer,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.4)),
+      ),
+      child: Text(
+        annualProduct != null
+            ? '7-day free trial, then ${annualProduct.price}/year. Cancel anytime in Google Play before the trial ends.'
+            : '7-day free trial. Cancel anytime before the trial ends to avoid charges.',
+        style: GoogleFonts.inter(
+            fontSize: 12,
+            color: theme.colorScheme.onPrimaryContainer,
+            fontWeight: FontWeight.w500),
+        textAlign: TextAlign.center,
+      ),
+    );
+  }
 
   Widget _buildCtaButton(BuildContext context, PurchaseService service) {
     final product = _selected;
