@@ -11,16 +11,13 @@ class PaywallScreen extends StatefulWidget {
   final PaywallTrigger trigger;
   const PaywallScreen({super.key, this.trigger = PaywallTrigger.featureTapped});
 
+  /// Abre o paywall como PÁGINA INTEIRA. Antes usava showModalBottomSheet +
+  /// DraggableScrollableSheet; quando a rota `/paywall` empurrava esta tela, o
+  /// DraggableScrollableSheet sem andaime de bottom-sheet renderizava em branco.
   static Future<void> show(BuildContext context,
       {PaywallTrigger trigger = PaywallTrigger.featureTapped}) {
-    return showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      isDismissible: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (_) => PaywallScreen(trigger: trigger),
+    return Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => PaywallScreen(trigger: trigger)),
     );
   }
 
@@ -32,6 +29,13 @@ class _PaywallScreenState extends State<PaywallScreen> {
   ProductDetails? _selected;
   bool _purchasing = false;
   bool _restoring = false;
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
 
   static const _benefits = [
     (LucideIcons.archiveRestore, 'Compress & extract ZIP files'),
@@ -49,12 +53,12 @@ class _PaywallScreenState extends State<PaywallScreen> {
     if (_selected == null && products.isNotEmpty) {
       _selected = _pickDefault(products);
     }
-    return DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 0.92,
-      maxChildSize: 0.95,
-      minChildSize: 0.5,
-      builder: (_, controller) => _buildSheet(context, controller, theme, service, products),
+    // Página inteira (rota `/paywall`). _buildSheet já é uma Column com
+    // cabeçalho + Expanded/scroll, então funciona direto no corpo do Scaffold.
+    return Scaffold(
+      body: SafeArea(
+        child: _buildSheet(context, _scrollController, theme, service, products),
+      ),
     );
   }
 
