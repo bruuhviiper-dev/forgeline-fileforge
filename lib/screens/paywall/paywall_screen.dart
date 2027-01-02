@@ -62,11 +62,15 @@ class _PaywallScreenState extends State<PaywallScreen> {
     );
   }
 
+  // Loop explícito em vez de firstWhere(orElse:): a lista em runtime é
+  // List<GooglePlayProductDetails>, e o orElse `() => products.first` tinha tipo
+  // `() => ProductDetails`, que NÃO é subtipo de `() => GooglePlayProductDetails?`
+  // → lançava TypeError no build (tela branca/ErrorWidget). O loop evita isso.
   ProductDetails _pickDefault(List<ProductDetails> products) {
-    return products.firstWhere(
-      (p) => p.id.contains('annual') || p.id.contains('yearly'),
-      orElse: () => products.first,
-    );
+    for (final p in products) {
+      if (p.id.contains('annual') || p.id.contains('yearly')) return p;
+    }
+    return products.first;
   }
 
   Widget _buildSheet(BuildContext context, ScrollController controller,
